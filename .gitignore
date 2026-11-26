@@ -68,3 +68,6 @@ mods*/
 *.sav
 save*.bin
 frame_*.png
+
+# release folders (tools/pc_port/package.py)
+dist/

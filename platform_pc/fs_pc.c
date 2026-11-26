@@ -159,13 +159,13 @@ bool pc_fs_setup_layers(const char *repo_dir, const char *lang) {
  * the game's own path table points there, so a missing path is looked up by
  * file name under resource/ (in the same layer order).
  */
-static bool resolve_localized(const char *nitro_path, char *out, size_t out_size) {
+static bool resolve_localized(const char *nitro_path, int layer, char *out, size_t out_size) {
     const char *base = strrchr(nitro_path, '/');
     base = base != NULL ? base + 1 : nitro_path;
     if (strncmp(nitro_path, "resource/", 9) == 0 || *base == '\0') {
         return false;
     }
-    for (int i = 0; i < s_root_count; i++) {
+    for (int i = layer; i <= layer && i < s_root_count; i++) {
         char res[PC_PATH_MAX];
         snprintf(res, sizeof res, "%s/resource", s_roots[i]);
         DIR *langs = opendir(res);
@@ -205,17 +205,23 @@ static bool resolve_localized(const char *nitro_path, char *out, size_t out_size
     return false;
 }
 
-/* First layer providing nitro_path as a regular file. */
+/* First layer providing nitro_path as a regular file, under its own path
+ * or (localized ROM) under resource/<lang>/: a layer's localized copy wins
+ * over the next layers, which may hold another language's ROM data. */
 static bool resolve(const char *nitro_path, char *out, size_t out_size) {
+    const char *rel = nitro_path;
+    while (*rel == '/') {
+        rel++;
+    }
     for (int i = 0; i < s_root_count; i++) {
         if (build_host_path(i, nitro_path, out, out_size) && is_regular_file(out)) {
             return true;
         }
+        if (resolve_localized(rel, i, out, out_size)) {
+            return true;
+        }
     }
-    while (*nitro_path == '/') {
-        nitro_path++;
-    }
-    return resolve_localized(nitro_path, out, out_size);
+    return false;
 }
 
 bool pc_fs_exists(const char *nitro_path) {

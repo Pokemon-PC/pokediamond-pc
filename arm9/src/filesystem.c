@@ -177,6 +177,15 @@ void ReadFromNarcMemberByPathAndId(void *dest, const char *path, s32 file_idx, u
     FS_ReadFile(&file, &chunk_size, 4);
     FS_ReadFile(&file, &num_files, 2);
     GF_ASSERT(num_files > file_idx);
+#ifdef PLATFORM_PC
+    // A member the player's ROM does not have: localized ROMs lack the
+    // US-only members (op_demo.narc 71-73, the ESRB notice). Nothing is
+    // read past the archive; callers get nothing (the loaders accept NULL).
+    if (file_idx < 0 || num_files <= file_idx) {
+        FS_CloseFile(&file);
+        return;
+    }
+#endif
     chunk_starts[1] = chunk_starts[0] + chunk_size;
     FS_SeekFile(&file, (s32)(chunk_starts[1] + 4), FS_SEEK_SET);
     FS_ReadFile(&file, &chunk_size, 4);
@@ -216,6 +225,15 @@ void *AllocAndReadFromNarcMemberByPathAndId(const char *path, s32 file_idx, enum
     FS_ReadFile(&file, &chunk_size, 4);
     FS_ReadFile(&file, &num_files, 2);
     GF_ASSERT(num_files > file_idx);
+#ifdef PLATFORM_PC
+    // A member the player's ROM does not have: localized ROMs lack the
+    // US-only members (op_demo.narc 71-73, the ESRB notice). Nothing is
+    // read past the archive; callers get nothing (the loaders accept NULL).
+    if (file_idx < 0 || num_files <= file_idx) {
+        FS_CloseFile(&file);
+        return NULL;
+    }
+#endif
     chunk_starts[1] = chunk_starts[0] + chunk_size;
     FS_SeekFile(&file, (s32)(chunk_starts[1] + 4), FS_SEEK_SET);
     FS_ReadFile(&file, &chunk_size, 4);
@@ -287,6 +305,15 @@ u32 GetNarcMemberSizeByIdPair(NarcId narc_id, s32 file_idx) {
     FS_ReadFile(&file, &chunk_size, 4);
     FS_ReadFile(&file, &num_files, 2);
     GF_ASSERT(num_files > file_idx);
+#ifdef PLATFORM_PC
+    // A member the player's ROM does not have: localized ROMs lack the
+    // US-only members (op_demo.narc 71-73, the ESRB notice). Nothing is
+    // read past the archive; callers get nothing (the loaders accept NULL).
+    if (file_idx < 0 || num_files <= file_idx) {
+        FS_CloseFile(&file);
+        return 0;
+    }
+#endif
     chunk_starts[1] = chunk_starts[0] + chunk_size;
     FS_SeekFile(&file, (s32)(chunk_starts[1] + 4), FS_SEEK_SET);
     FS_ReadFile(&file, &chunk_size, 4);

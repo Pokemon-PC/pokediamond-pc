@@ -115,33 +115,42 @@ copies du SDK sans fonctions `asm` (`strip_funcs.py`), prototypes
 - Coordination : compilations complètes et longues parties de test par
   `D:/LUC/pokemonall/tools/heavy.sh` (`tools/pc_port/build.sh`).
 
-## 5. Où en est le port (2026-11-26, version de travail publiée)
+## 5. Où en est le port (2026-11-26, soir)
 
-**Fonctionne (Diamant US, vérifié par parties scriptées et captures) :**
-copyrights, intro, écran titre (logo + Dialga 3D), nouvelle partie complète
-(Prof. Sorbier, écrans tactiles OUI/NON et Poké Ball, choix du garçon, noms
-du joueur et du rival), arrivée dans la chambre du héros en 3D (émission de
-télé). Le build DS reste « matching » (`tools/pc_port/check_ds_sources.py` :
-0 fichier différent une fois le code `PLATFORM_PC` retiré).
+**Vérifié par parties scriptées et captures :**
 
-**Dernier correctif en cours de test :** déclaration `u16` de
-`ov05_021E7184` (rend un pointeur de tâche) dans `scrcmd.c`, qui faisait
-planter la commande de script 0x259 au moment de l'ouverture du menu.
+| Quoi | Diamant | Perle |
+|---|---|---|
+| Intro, écran titre (logo + légendaire en 3D) | ✅ US, ✅ FR | ✅ US, ✅ FR |
+| Nouvelle partie complète (tactile, noms) → chambre en 3D | ✅ US | — |
+| Monde : déplacements, escalier, dialogues, sortie dans Bourg Geon | ✅ US | — |
+| Sauvegarde en jeu (menu) + rechargement « CONTINUER » | ✅ US | — |
+| Son (musique intro/titre produite ; WAV à écouter) | ✅ produit | — |
+| Français (ROM FR `ADAF`/`APAF`) : textes, logo, « Game Freak présente » | ✅ | ✅ |
+| Anglais avec une ROM française (`language = en`, couche `pdp_lang_en`) | ✅ (« My name is Rowan. ») | — |
+| `rom_dir` + choix de la ROM par l'en-tête parmi plusieurs ROM | ✅ (Perle a pris `APAE` dans `roms/`) | ✅ |
+| Paquet (`tools/pc_port/package.py`, exe allégé + README bilingue, 7,9 Mio) | ✅ construit | ✅ construit |
+| Build DS « matching » (`check_ds_sources.py`) | ✅ 0 différence | |
 
-**Prochaines étapes, dans l'ordre :**
-1. Menu de terrain + sauvegarde en jeu, puis rechargement (« CONTINUER »).
-2. Sortir de la maison, Bourg Geon, Route 201, choix du starter, premier combat.
-3. Son (musique du titre) — écoute par l'utilisateur.
-4. Langues : couche anglaise depuis le dépôt et données françaises de la ROM
-   du joueur (ROM Diamant/Perle FR à fournir), `language = auto|fr|en`.
-5. `rom_dir` (déjà dans la couche PC reprise de Platine), vérifier la
-   sélection par en-tête `ADA`/`APA` ; build Perle (`-DPDP_GAME_VERSION=PEARL`).
-6. Paquet (exe + README, données extraites au premier lancement), docs joueur.
-7. Linux (32 bits, `-m32`, via `HEAVY_POOL=wsl`).
+**Correctifs du jour (classes) :** déclarations C plus étroites que l'asm
+(paramètres manquants, retour `u16` d'un pointeur) ; `bl` vers une étiquette
+= appel ; données de l'asm alignées ; variables d'overlay réinitialisées au
+chargement ; archives localisées `resource/fra/…` cherchées couche par couche ;
+membres d'archive absents de la ROM française (écran ESRB américain) ignorés
+(`filesystem.c`, sous `PLATFORM_PC`) ; langue du jeu (`GAME_LANGUAGE`,
+`gGameLanguage`) prise de la ROM ; prototypes extraits avec la bonne cible
+(`--target`, 32 bits) quand le compilateur est `clang-NN.exe`.
 
-**Classes de bugs propres au port hybride (à chercher ailleurs aussi) :**
-- fonction déclarée en C avec moins de paramètres que l'asm n'en lit
-  (l'appelant DS laissait la valeur dans un registre) ;
-- retour déclaré plus étroit (`u8`/`u16`) que ce que l'asm rend vraiment
-  (sur DS l'appelant ne tronque pas) ;
-- `bl` vers une étiquette : appel ou saut long selon la portée (traducteur).
+**Bloquant de l'environnement :** un exécutable copié hors de son dossier de
+build reste figé au démarrage (AVG). Le test du paquet en conditions réelles
+(dossier vierge) demande une exception antivirus.
+
+**Prochaines étapes :**
+1. Aller jusqu'au starter et au premier combat (Route 201) ; combat sauvage.
+2. Perle : nouvelle partie + sauvegarde ; vérifier le français de Perle.
+3. Écoute du son par l'utilisateur ; manette physique.
+4. Paquet testé dans un dossier vierge (après l'exception antivirus) ;
+   décider si la couche anglaise (textes du dépôt) est livrée dans le paquet.
+5. Linux (32 bits, `-m32`, `HEAVY_POOL=wsl`).
+6. Classes de bugs à chercher systématiquement : déclarations C de fonctions
+   asm avec moins de paramètres ou un retour plus étroit que l'asm.

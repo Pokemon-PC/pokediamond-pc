@@ -1379,8 +1379,6 @@ def main():
                         pools[it[1]] = mw.group(1).strip()
         Ctx.file_funcs[fid] = names
         for f in p["funcs"]:
-            if f["name"] in Ctx.hle:
-                continue
             if f["global"] and f["name"] in native_defs:
                 f["native"] = True
                 continue
@@ -1455,7 +1453,7 @@ def main():
                 continue
             lines = ['#include "cpu.h"', '#include "rc_decls.h"', ""]
             for f in chunk:
-                if f["name"] in Ctx.hle or f.get("native"):
+                if f.get("native"):
                     continue
                 cn = loc.get(f["name"]) or Ctx.translated[f["name"]]
                 gen = FuncGen(f, cn, fid)

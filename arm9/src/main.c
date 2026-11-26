@@ -47,10 +47,17 @@ extern struct OverlayManagerTemplate ov63_021DBE18;
 
 extern u8 SDK_STATIC_BSS_START[];
 
+#ifdef PLATFORM_PC
+int gGameLanguage = LANGUAGE_ENGLISH; // set from the player's ROM in NitroMain
+#else
 const int gGameLanguage = GAME_LANGUAGE;
+#endif
 const int gGameVersion = GAME_VERSION;
 
 __declspec(noreturn) void NitroMain(void) {
+#ifdef PLATFORM_PC
+    gGameLanguage = GAME_LANGUAGE;
+#endif
     InitSystemForTheGame();
     InitGraphicMemory();
     InitKeypadAndTouchpad();

@@ -118,6 +118,9 @@ set(PDP_GAME_OPTIONS
 
 # flags as one list (prototype extraction compiles the same way)
 set(_flags)
+if(CMAKE_C_COMPILER_TARGET)
+    list(APPEND _flags "--target=${CMAKE_C_COMPILER_TARGET}")   # clang-NN.exe without a target prefix
+endif()
 foreach(_i ${PDP_GAME_INCLUDES})
     list(APPEND _flags "-I${_i}")
 endforeach()
@@ -211,3 +214,21 @@ if(WIN32)
         math(EXPR _i "${_i} + 1")
     endforeach()
 endif()
+
+# English text layer for a player whose ROM is not English (language = en):
+#   cmake --build build-pc --target pdp_lang_en
+# reads <build>/<data dir>/fr (the extracted French ROM) and writes the
+# repository's English text banks to <build>/<data dir>/en (only when that
+# folder does not already hold an English ROM's data).
+if(PDP_GAME_VERSION STREQUAL "PEARL")
+    set(_pdp_data_dir pc_data_pearl)
+else()
+    set(_pdp_data_dir pc_data)
+endif()
+add_custom_target(pdp_lang_en
+    COMMAND ${Python3_EXECUTABLE} ${PDP_TOOLS}/build_lang_en.py
+            --template ${CMAKE_BINARY_DIR}/${_pdp_data_dir}/fr
+            --out ${CMAKE_BINARY_DIR}/${_pdp_data_dir}/en
+            --cc ${CMAKE_C_COMPILER} --work ${CMAKE_BINARY_DIR}/lang_en_work
+    COMMENT "English text layer -> ${_pdp_data_dir}/en"
+    VERBATIM)

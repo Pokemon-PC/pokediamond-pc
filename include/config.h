@@ -24,6 +24,13 @@
 #define GAME_VERSION VERSION_PEARL
 #endif
 
+#ifdef PLATFORM_PC
+// PC port: one executable plays the French or the English ROM; the language
+// comes from the player's ROM (or --lang), see platform_pc/nitro/nitro_pc.c
+extern unsigned char gPcGameLanguage;
+#define GAME_LANGUAGE gPcGameLanguage
+#else
 #define GAME_LANGUAGE LANGUAGE_ENGLISH
+#endif
 
 #endif // POKEDIAMOND_CONFIG_H
