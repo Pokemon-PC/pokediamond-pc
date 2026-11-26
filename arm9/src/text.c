@@ -56,7 +56,12 @@ void sub_0201BCFC(u8 textPrinterNumber) {
     if (UNK_021C5714[textPrinterNumber] == NULL) {
         return;
     }
+#ifdef PLATFORM_PC
+    // sub_0201B6C8 reads the task from r0, which held it here on the DS
+    struct TextPrinter *printer = ((struct TextPrinter * (*)(SysTask *))sub_0201B6C8)(UNK_021C5714[textPrinterNumber]);
+#else
     struct TextPrinter *printer = sub_0201B6C8();
+#endif
     if (printer) {
         sub_0201C238(printer);
         Heap_Free((void *)printer);

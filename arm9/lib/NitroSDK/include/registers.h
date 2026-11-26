@@ -1195,4 +1195,180 @@
 #define REG_G3_SPE_EMI_SPECULAR_RED_SIZE  5
 #define REG_G3_SPE_EMI_SPECULAR_RED_MASK  0x0000001f
 
+
+#ifdef PLATFORM_PC
+/*
+ * PC port: the DS hardware reacts to these registers, plain host memory does
+ * not. Geometry-engine command ports go through pc_g3_port() and its results
+ * through pc_g3_result() (platform_pc/nitro/gpu3d_pc.c); the divider and
+ * square-root results are computed when read (pc_cp_result(),
+ * platform_pc/recomp/rt_cpu.c). The DS build does not see this block.
+ */
+REGType32v *pc_g3_port(u32 addr);
+void *pc_g3_result(u32 addr);
+void *pc_cp_result(u32 addr);
+#undef reg_CP_DIV_RESULT
+#define reg_CP_DIV_RESULT (*(REGType64v *)pc_cp_result(0x040002A0))
+#undef reg_CP_DIV_RESULT_L
+#define reg_CP_DIV_RESULT_L (*(REGType32v *)pc_cp_result(0x040002A0))
+#undef reg_CP_DIV_RESULT_H
+#define reg_CP_DIV_RESULT_H (*(REGType32v *)pc_cp_result(0x040002A4))
+#undef reg_CP_DIVREM_RESULT
+#define reg_CP_DIVREM_RESULT (*(REGType64v *)pc_cp_result(0x040002A8))
+#undef reg_CP_DIVREM_RESULT_L
+#define reg_CP_DIVREM_RESULT_L (*(REGType32v *)pc_cp_result(0x040002A8))
+#undef reg_CP_DIVREM_RESULT_H
+#define reg_CP_DIVREM_RESULT_H (*(REGType32v *)pc_cp_result(0x040002AC))
+#undef reg_CP_SQRT_RESULT
+#define reg_CP_SQRT_RESULT (*(REGType32v *)pc_cp_result(0x040002B4))
+#undef reg_G3X_GXFIFO
+#define reg_G3X_GXFIFO (*pc_g3_port(0x04000400))
+#undef reg_G3_MTX_MODE
+#define reg_G3_MTX_MODE (*pc_g3_port(0x04000440))
+#undef reg_G3_MTX_PUSH
+#define reg_G3_MTX_PUSH (*pc_g3_port(0x04000444))
+#undef reg_G3_MTX_POP
+#define reg_G3_MTX_POP (*pc_g3_port(0x04000448))
+#undef reg_G3_MTX_STORE
+#define reg_G3_MTX_STORE (*pc_g3_port(0x0400044C))
+#undef reg_G3_MTX_RESTORE
+#define reg_G3_MTX_RESTORE (*pc_g3_port(0x04000450))
+#undef reg_G3_MTX_IDENTITY
+#define reg_G3_MTX_IDENTITY (*pc_g3_port(0x04000454))
+#undef reg_G3_MTX_LOAD_4x4
+#define reg_G3_MTX_LOAD_4x4 (*pc_g3_port(0x04000458))
+#undef reg_G3_MTX_LOAD_4x3
+#define reg_G3_MTX_LOAD_4x3 (*pc_g3_port(0x0400045C))
+#undef reg_G3_MTX_MULT_4x4
+#define reg_G3_MTX_MULT_4x4 (*pc_g3_port(0x04000460))
+#undef reg_G3_MTX_MULT_4x3
+#define reg_G3_MTX_MULT_4x3 (*pc_g3_port(0x04000464))
+#undef reg_G3_MTX_MULT_3x3
+#define reg_G3_MTX_MULT_3x3 (*pc_g3_port(0x04000468))
+#undef reg_G3_MTX_SCALE
+#define reg_G3_MTX_SCALE (*pc_g3_port(0x0400046C))
+#undef reg_G3_MTX_TRANS
+#define reg_G3_MTX_TRANS (*pc_g3_port(0x04000470))
+#undef reg_G3_COLOR
+#define reg_G3_COLOR (*pc_g3_port(0x04000480))
+#undef reg_G3_NORMAL
+#define reg_G3_NORMAL (*pc_g3_port(0x04000484))
+#undef reg_G3_TEXCOORD
+#define reg_G3_TEXCOORD (*pc_g3_port(0x04000488))
+#undef reg_G3_VTX_16
+#define reg_G3_VTX_16 (*pc_g3_port(0x0400048C))
+#undef reg_G3_VTX_10
+#define reg_G3_VTX_10 (*pc_g3_port(0x04000490))
+#undef reg_G3_VTX_XY
+#define reg_G3_VTX_XY (*pc_g3_port(0x04000494))
+#undef reg_G3_VTX_XZ
+#define reg_G3_VTX_XZ (*pc_g3_port(0x04000498))
+#undef reg_G3_VTX_YZ
+#define reg_G3_VTX_YZ (*pc_g3_port(0x0400049C))
+#undef reg_G3_VTX_DIFF
+#define reg_G3_VTX_DIFF (*pc_g3_port(0x040004A0))
+#undef reg_G3_POLYGON_ATTR
+#define reg_G3_POLYGON_ATTR (*pc_g3_port(0x040004A4))
+#undef reg_G3_TEXIMAGE_PARAM
+#define reg_G3_TEXIMAGE_PARAM (*pc_g3_port(0x040004A8))
+#undef reg_G3_TEXPLTT_BASE
+#define reg_G3_TEXPLTT_BASE (*pc_g3_port(0x040004AC))
+#undef reg_G3_DIF_AMB
+#define reg_G3_DIF_AMB (*pc_g3_port(0x040004C0))
+#undef reg_G3_SPE_EMI
+#define reg_G3_SPE_EMI (*pc_g3_port(0x040004C4))
+#undef reg_G3_LIGHT_VECTOR
+#define reg_G3_LIGHT_VECTOR (*pc_g3_port(0x040004C8))
+#undef reg_G3_LIGHT_COLOR
+#define reg_G3_LIGHT_COLOR (*pc_g3_port(0x040004CC))
+#undef reg_G3_SHININESS
+#define reg_G3_SHININESS (*pc_g3_port(0x040004D0))
+#undef reg_G3_BEGIN_VTXS
+#define reg_G3_BEGIN_VTXS (*pc_g3_port(0x04000500))
+#undef reg_G3_END_VTXS
+#define reg_G3_END_VTXS (*pc_g3_port(0x04000504))
+#undef reg_G3_SWAP_BUFFERS
+#define reg_G3_SWAP_BUFFERS (*pc_g3_port(0x04000540))
+#undef reg_G3_VIEWPORT
+#define reg_G3_VIEWPORT (*pc_g3_port(0x04000580))
+#undef reg_G3_BOX_TEST
+#define reg_G3_BOX_TEST (*pc_g3_port(0x040005C0))
+#undef reg_G3_POS_TEST
+#define reg_G3_POS_TEST (*pc_g3_port(0x040005C4))
+#undef reg_G3_VEC_TEST
+#define reg_G3_VEC_TEST (*pc_g3_port(0x040005C8))
+#undef reg_G3X_GXSTAT
+#define reg_G3X_GXSTAT (*(REGType32v *)pc_g3_result(0x04000600))
+#undef reg_G3X_LISTRAM_COUNT
+#define reg_G3X_LISTRAM_COUNT (*(REGType16v *)pc_g3_result(0x04000604))
+#undef reg_G3X_VTXRAM_COUNT
+#define reg_G3X_VTXRAM_COUNT (*(REGType16v *)pc_g3_result(0x04000606))
+#undef reg_G3X_DISP_1DOT_DEPTH
+#define reg_G3X_DISP_1DOT_DEPTH (*(REGType16v *)pc_g3_result(0x04000610))
+#undef reg_G3X_POS_RESULT_X
+#define reg_G3X_POS_RESULT_X (*(const REGType32v *)pc_g3_result(0x04000620))
+#undef reg_G3X_POS_RESULT_Y
+#define reg_G3X_POS_RESULT_Y (*(const REGType32v *)pc_g3_result(0x04000624))
+#undef reg_G3X_POS_RESULT_Z
+#define reg_G3X_POS_RESULT_Z (*(const REGType32v *)pc_g3_result(0x04000628))
+#undef reg_G3X_POS_RESULT_W
+#define reg_G3X_POS_RESULT_W (*(const REGType32v *)pc_g3_result(0x0400062C))
+#undef reg_G3X_VEC_RESULT_X
+#define reg_G3X_VEC_RESULT_X (*(const REGType16v *)pc_g3_result(0x04000630))
+#undef reg_G3X_VEC_RESULT_Y
+#define reg_G3X_VEC_RESULT_Y (*(const REGType16v *)pc_g3_result(0x04000632))
+#undef reg_G3X_VEC_RESULT_Z
+#define reg_G3X_VEC_RESULT_Z (*(const REGType16v *)pc_g3_result(0x04000634))
+#undef reg_G3X_CLIPMTX_RESULT_0
+#define reg_G3X_CLIPMTX_RESULT_0 (*(const REGType32v *)pc_g3_result(0x04000640))
+#undef reg_G3X_CLIPMTX_RESULT_1
+#define reg_G3X_CLIPMTX_RESULT_1 (*(const REGType32v *)pc_g3_result(0x04000644))
+#undef reg_G3X_CLIPMTX_RESULT_2
+#define reg_G3X_CLIPMTX_RESULT_2 (*(const REGType32v *)pc_g3_result(0x04000648))
+#undef reg_G3X_CLIPMTX_RESULT_3
+#define reg_G3X_CLIPMTX_RESULT_3 (*(const REGType32v *)pc_g3_result(0x0400064C))
+#undef reg_G3X_CLIPMTX_RESULT_4
+#define reg_G3X_CLIPMTX_RESULT_4 (*(const REGType32v *)pc_g3_result(0x04000650))
+#undef reg_G3X_CLIPMTX_RESULT_5
+#define reg_G3X_CLIPMTX_RESULT_5 (*(const REGType32v *)pc_g3_result(0x04000654))
+#undef reg_G3X_CLIPMTX_RESULT_6
+#define reg_G3X_CLIPMTX_RESULT_6 (*(const REGType32v *)pc_g3_result(0x04000658))
+#undef reg_G3X_CLIPMTX_RESULT_7
+#define reg_G3X_CLIPMTX_RESULT_7 (*(const REGType32v *)pc_g3_result(0x0400065C))
+#undef reg_G3X_CLIPMTX_RESULT_8
+#define reg_G3X_CLIPMTX_RESULT_8 (*(const REGType32v *)pc_g3_result(0x04000660))
+#undef reg_G3X_CLIPMTX_RESULT_9
+#define reg_G3X_CLIPMTX_RESULT_9 (*(const REGType32v *)pc_g3_result(0x04000664))
+#undef reg_G3X_CLIPMTX_RESULT_10
+#define reg_G3X_CLIPMTX_RESULT_10 (*(const REGType32v *)pc_g3_result(0x04000668))
+#undef reg_G3X_CLIPMTX_RESULT_11
+#define reg_G3X_CLIPMTX_RESULT_11 (*(const REGType32v *)pc_g3_result(0x0400066C))
+#undef reg_G3X_CLIPMTX_RESULT_12
+#define reg_G3X_CLIPMTX_RESULT_12 (*(const REGType32v *)pc_g3_result(0x04000670))
+#undef reg_G3X_CLIPMTX_RESULT_13
+#define reg_G3X_CLIPMTX_RESULT_13 (*(const REGType32v *)pc_g3_result(0x04000674))
+#undef reg_G3X_CLIPMTX_RESULT_14
+#define reg_G3X_CLIPMTX_RESULT_14 (*(const REGType32v *)pc_g3_result(0x04000678))
+#undef reg_G3X_CLIPMTX_RESULT_15
+#define reg_G3X_CLIPMTX_RESULT_15 (*(const REGType32v *)pc_g3_result(0x0400067C))
+#undef reg_G3X_VECMTX_RESULT_0
+#define reg_G3X_VECMTX_RESULT_0 (*(const REGType32v *)pc_g3_result(0x04000680))
+#undef reg_G3X_VECMTX_RESULT_1
+#define reg_G3X_VECMTX_RESULT_1 (*(const REGType32v *)pc_g3_result(0x04000684))
+#undef reg_G3X_VECMTX_RESULT_2
+#define reg_G3X_VECMTX_RESULT_2 (*(const REGType32v *)pc_g3_result(0x04000688))
+#undef reg_G3X_VECMTX_RESULT_3
+#define reg_G3X_VECMTX_RESULT_3 (*(const REGType32v *)pc_g3_result(0x0400068C))
+#undef reg_G3X_VECMTX_RESULT_4
+#define reg_G3X_VECMTX_RESULT_4 (*(const REGType32v *)pc_g3_result(0x04000690))
+#undef reg_G3X_VECMTX_RESULT_5
+#define reg_G3X_VECMTX_RESULT_5 (*(const REGType32v *)pc_g3_result(0x04000694))
+#undef reg_G3X_VECMTX_RESULT_6
+#define reg_G3X_VECMTX_RESULT_6 (*(const REGType32v *)pc_g3_result(0x04000698))
+#undef reg_G3X_VECMTX_RESULT_7
+#define reg_G3X_VECMTX_RESULT_7 (*(const REGType32v *)pc_g3_result(0x0400069C))
+#undef reg_G3X_VECMTX_RESULT_8
+#define reg_G3X_VECMTX_RESULT_8 (*(const REGType32v *)pc_g3_result(0x040006A0))
+#endif // PLATFORM_PC
+
 #endif // NITRO_REGISTERS_H

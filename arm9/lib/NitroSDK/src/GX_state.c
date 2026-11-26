@@ -22,5 +22,11 @@ void GX_InitGXState(){
     reg_GX_VRAMCNT_E = 0x0;
     reg_GX_VRAMCNT_F = 0x0;
     reg_GX_VRAMCNT_G = 0x0;
+#ifdef PLATFORM_PC
+    {
+        void pc_vram_sync(void);
+        pc_vram_sync(); // PC port: apply the bank mapping (platform_pc/nitro/vram_pc.c)
+    }
+#endif
     reg_GX_VRAM_HI_CNT = 0x0;
 }

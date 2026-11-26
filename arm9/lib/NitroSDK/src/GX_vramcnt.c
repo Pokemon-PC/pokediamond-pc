@@ -3,6 +3,9 @@
 #include "code32.h"
 
 extern u16 GXi_VRamLockId;
+#ifdef PLATFORM_PC
+void pc_vram_sync(void);
+#endif
 extern struct GX_State gGXState;
 
 void GX_VRAMCNT_SetLCDC_(u32 mask) {
@@ -24,6 +27,9 @@ void GX_VRAMCNT_SetLCDC_(u32 mask) {
         reg_GX_VRAMCNT_H = 0x80;
     if (mask & (0x1 << 8))
         reg_GX_VRAMCNT_I = 0x80;
+#ifdef PLATFORM_PC
+    pc_vram_sync(); // PC port: apply the bank mapping (platform_pc/nitro/vram_pc.c)
+#endif
 }
 
 void GX_SetBankForBG(s32 bg){
@@ -475,6 +481,9 @@ u32 disableBankForX_(u16 *ptr){
     if (temp & (0x1 << 8))
         reg_GX_VRAMCNT_I = 0x0;
     OSi_UnlockVram((u16)temp, GXi_VRamLockId);
+#ifdef PLATFORM_PC
+    pc_vram_sync();
+#endif
     return temp;
 }
 

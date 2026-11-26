@@ -59,3 +59,12 @@ files/**/*.c
 
 #decomp.me helper files
 ctx.c
+
+# PC port (platform_pc): build folders and logs, the player's data
+build-pc*/
+build-pc*.log
+pc_data*/
+mods*/
+*.sav
+save*.bin
+frame_*.png

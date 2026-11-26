@@ -22,7 +22,12 @@ SysTask *sub_020061E8(SysTaskFunc func, u32 r1, u32 r2, enum HeapID heapID) {
 }
 
 void sub_0200621C(SysTask *sysTask) {
+#ifdef PLATFORM_PC
+    // sub_0201B6C8 reads the task from r0, which held sysTask here on the DS
+    struct TextPrinter *textPrinter = ((struct TextPrinter * (*)(SysTask *))sub_0201B6C8)(sysTask);
+#else
     struct TextPrinter *textPrinter = sub_0201B6C8();
+#endif
     if (textPrinter != NULL) {
         Heap_Free(textPrinter);
     }

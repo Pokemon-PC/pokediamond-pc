@@ -311,7 +311,13 @@ extern u16 sub_020269CC(u32 param0);
 extern void ov06_0224C678(FieldSystem *fieldSystem, u8 param1);
 extern void ov06_0224C6E8(FieldSystem *fieldSystem, u8 param1);
 extern void ov06_0224C6F4(FieldSystem *fieldSystem, u8 param1);
+#ifdef PLATFORM_PC
+// returns a SysTask pointer: a u16 return would truncate it on PC (on the DS
+// the caller trusts the callee to narrow its result and keeps all of r0)
+extern u32 ov05_021E7184(FieldSystem *fieldSystem);
+#else
 extern u16 ov05_021E7184(FieldSystem *fieldSystem);
+#endif
 extern void ov05_021E71E8(u32 playerState);
 extern void ov06_0224E554(FieldSystem *fieldSystem, u8 param0);
 extern void sub_0206486C(FieldSystem *fieldSystem);
