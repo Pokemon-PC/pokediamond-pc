@@ -40,6 +40,9 @@ static void run_game(void *unused) {
 
 int main(int argc, char **argv) {
     const char *lang = getenv("PDP_LANG");   /* NULL: the language of the data found */
+    if (lang != NULL && lang[0] == '\0') {
+        lang = NULL;                          /* set but empty: not a choice */
+    }
     const char *data = getenv("PDP_DATA_DIR");
     const char *save = NULL;   /* NULL: save.bin next to the game data */
     int scale = 0;   /* 0: window_scale from config.ini */

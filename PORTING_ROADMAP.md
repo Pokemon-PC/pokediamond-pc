@@ -20,7 +20,7 @@ dans le paquet.
 | **R1** Traducteur | Asm ARM/Thumb → C symbolique | 0 instruction non traduite | ✅ 911 225 / 911 225 |
 | **R2** Compilation | C traduit + C du jeu + SDK + couche Nitro, en 32 bits | `.exe` lié | ✅ |
 | **M3** Démarrage | `NitroMain()` tourne | intro → titre sans plantage | ✅ |
-| **M4/M5** Image | Moteurs 2D/3D (repris de HGSS) | titre, monde 3D, combats | ⏳ titre ✅, chambre 3D ✅, combats à voir |
+| **M4/M5** Image | Moteurs 2D/3D (repris de HGSS) | titre, monde 3D, combats | ✅ titre, monde 3D, combats (2D + menus tactiles) |
 | **M6** Son | Pilote son ARM7 (repris de HGSS) | musique du titre | |
 | **M7** Jeu | Nouvelle partie → monde → combat → sauvegarde → rechargement ; langue ; manette | parcours scripté | |
 | **M8** Finitions | Paquet Windows, Linux, docs joueur | paquet + test Linux | |
@@ -112,6 +112,29 @@ copies du SDK sans fonctions `asm` (`strip_funcs.py`), prototypes
   chargement (`gen_overlay_sections.py`). Outils : `tools/pc_port/newgame_test.sh`
   (partie scriptée + planche de captures), `contact_sheet.py`, trace des
   fonctions traduites avec r0, r1 et SP (`PDP_FNTRACE=N`).
+- 2026-11-26 (soir) : histoire jouée par script jusqu'au starter, au premier
+  combat, aux scènes qui suivent et aux combats sauvages de la Route 201, sans
+  nouveau correctif du jeu. Outils de test (`pd_test_hooks_pc.c`) :
+  `PDP_TEST_GOTO="X,Z[@CARTE];…"` (le joueur marche de case en case, appuie
+  sur A pendant les scènes), `PDP_TEST_GOTO_STOP`, `PDP_TEST_IDLE_KEYS`
+  (touches jouées quand le terrain est libre : sauvegarde après une scène de
+  durée variable), `PDP_TEST_MAP` (plan ASCII autour du joueur),
+  `tools/pc_port/map_events.py` (portes d'une carte), `tools/pc_port/play.sh`.
+  Sauvegardes jalons locales (jamais publiées) : `build-pc/save_route201.bin`,
+  `save_starter.bin`, `save_shoes.bin`.
+- 2026-11-26 (soir) : deux bugs vus dans la fenêtre de sauvegarde, corrigés :
+  - temps de jeu bloqué à 0:00 : il est compté sur le timer matériel 3
+    (`arm9/src/timer3.c`), que la couche PC n'animait pas. Les timers 2 et 3
+    avancent maintenant à chaque VBlank des cycles ARM9 d'une image, avec
+    l'IRQ de débordement (`nitro_pc.c`, `timers_vblank`) ;
+  - nom du joueur absent : `ov05_021E8310.s` lit sa table un mot *avant* le
+    symbole (`[ov05_021F78C4 - 4]`), mot qui appartient sur DS à la donnée
+    précédente d'un autre fichier. Le traducteur recopie désormais, devant le
+    premier symbole en lecture seule de chaque fichier, les 16 derniers octets
+    de la donnée qui le précède à l'adresse DS (`RODATA_TAILS`,
+    `dprecomp.py` ; 65 fichiers concernés). Classe de bug à garder en tête :
+    tables lues hors de leurs bornes, qui dépendent de l'ordre de l'éditeur
+    de liens DS.
 - Coordination : compilations complètes et longues parties de test par
   `D:/LUC/pokemonall/tools/heavy.sh` (`tools/pc_port/build.sh`).
 
@@ -125,6 +148,9 @@ copies du SDK sans fonctions `asm` (`strip_funcs.py`), prototypes
 | Nouvelle partie complète (tactile, noms) → chambre en 3D | ✅ US | — |
 | Monde : déplacements, escalier, dialogues, sortie dans Bourg Geon | ✅ US | — |
 | Sauvegarde en jeu (menu) + rechargement « CONTINUER » | ✅ US | — |
+| Route 201 → lac Vérité → choix du starter (Tortipouss) → combat contre Étourmi | ✅ US | — |
+| Scènes suivantes (Prof. Sorbier, Maman, Chaussures de course), sauvegardes jalons | ✅ US | — |
+| Combats sauvages (hautes herbes) : menu tactile, attaques, XP, niveau supérieur | ✅ US | — |
 | Son (musique intro/titre produite ; WAV à écouter) | ✅ produit | — |
 | Français (ROM FR `ADAF`/`APAF`) : textes, logo, « Game Freak présente » | ✅ | ✅ |
 | Anglais avec une ROM française (`language = en`, couche `pdp_lang_en`) | ✅ (« My name is Rowan. ») | — |
@@ -146,7 +172,7 @@ build reste figé au démarrage (AVG). Le test du paquet en conditions réelles
 (dossier vierge) demande une exception antivirus.
 
 **Prochaines étapes :**
-1. Aller jusqu'au starter et au premier combat (Route 201) ; combat sauvage.
+1. Continuer l'histoire (Littorella, Bonaugure) ; capture d'un Pokémon.
 2. Perle : nouvelle partie + sauvegarde ; vérifier le français de Perle.
 3. Écoute du son par l'utilisateur ; manette physique.
 4. Paquet testé dans un dossier vierge (après l'exception antivirus) ;

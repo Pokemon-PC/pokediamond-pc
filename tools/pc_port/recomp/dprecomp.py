@@ -1191,6 +1191,72 @@ class FuncGen:
 
 DATA_KIND_SECTION = {"rodata": "rdata", "data": "data", "bss": "data"}
 
+# Read-only data a few bytes before a table: some code indexes a table from
+# one entry before its symbol, where the DS linker placed the end of the
+# previous object's data (e.g. ov05_021E8310.s reads [ov05_021F78C4 - 4],
+# the last word of ov05_021F789C in ov05_021E7C00.s). Host linking does not
+# keep that order, so before each file's first read-only symbol we copy the
+# last RODATA_TAIL bytes of the read-only data that ends at its DS address.
+RODATA_TAIL = 16
+RODATA_TAILS = {}   # DS end address -> trailing bytes (numeric data only)
+
+
+def numeric_bytes(d):
+    """bytes of a data directive made of plain numbers, else None"""
+    w = d.split()[0]
+    rest = d[len(w):].strip()
+    width = {".word": 4, ".4byte": 4, ".long": 4, ".short": 2, ".hword": 2, ".2byte": 2, ".byte": 1}.get(w)
+    if width is not None:
+        out = b""
+        for v in split_args(rest):
+            v = v.strip()
+            if not re.fullmatch(r"-?(0x[0-9A-Fa-f]+|\d+)", v):
+                return None
+            out += (int(v, 0) & ((1 << (8 * width)) - 1)).to_bytes(width, "little")
+        return out
+    if w in (".space", ".skip", ".zero"):
+        q = [x.strip() for x in rest.split(",")]
+        return bytes([int(q[1], 0) if len(q) > 1 else 0]) * int(q[0], 0)
+    if w in (".global", ".public", ".type", ".size"):
+        return b""
+    return None
+
+
+def collect_rodata_tails(data):
+    """record the tail of each run of read-only data whose start is known"""
+    start, buf = None, b""
+    def close():
+        if start is not None and buf is not None and len(buf) >= 4:
+            RODATA_TAILS[start + len(buf)] = buf[-RODATA_TAIL:]
+    for kind, item in data + [(None, None)]:
+        if kind != "rodata":
+            close()
+            start, buf = None, b""
+            continue
+        if item[0] == "label":
+            if start is None and buf == b"":
+                start = label_addr_of(item[1], "")
+            continue
+        if item[1].startswith((".balign", ".align")):
+            if buf is not None and len(buf) % 4:
+                close()
+                start, buf = None, None   # padding of unknown size: stop here
+            continue
+        b = numeric_bytes(item[1]) if buf is not None else None
+        if b is None:
+            buf = None
+        else:
+            buf += b
+
+
+def rodata_head(name):
+    """bytes to place before read-only symbol `name` (see RODATA_TAILS)"""
+    a = label_addr_of(name, "")
+    if a is None or a % 4:
+        return b""
+    t = RODATA_TAILS.get(a, b"")
+    return t[len(t) % 4:]
+
 
 def emit_data(fid, module, data, globs, file_funcs, out_lines, data_syms_out):
     """the asm file's data sections -> host assembly (.S, run through cpp).
@@ -1208,6 +1274,9 @@ def emit_data(fid, module, data, globs, file_funcs, out_lines, data_syms_out):
             # reads words from them); another file's data may precede here
             out_lines.append("\t.balign 4")
             cur_kind = kind
+            head = rodata_head(item[1]) if kind == "rodata" and item[0] == "label" else b""
+            if head:
+                out_lines.append("\t.byte " + ",".join(str(x) for x in head) + "  /* DS neighbor, see RODATA_TAILS */")
         if item[0] == "label":
             name = item[1]
             h = data_syms_out[name]
@@ -1398,6 +1467,8 @@ def main():
     FuncGen.inner_labels -= set(Ctx.translated)
     # data symbols: globals keep their name; locals get a per-file name
     file_data_syms = {}
+    for fid, p in files.items():
+        collect_rodata_tails(p["data"])
     for fid, p in files.items():
         m = {}
         for kind, item in p["data"]:

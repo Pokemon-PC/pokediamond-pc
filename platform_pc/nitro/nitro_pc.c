@@ -31,6 +31,8 @@ __attribute__((weak)) void pc_test_egg_ready(void);
 __attribute__((weak)) void pc_test_give_item(u16 item, u16 qty);
 __attribute__((weak)) void pc_test_set_badges(int n);
 __attribute__((weak)) void pc_test_set_move(int slot, u16 move);
+/* game-side input of the scripted tests (e.g. PDP_TEST_GOTO), OR-ed in */
+__attribute__((weak)) u16 pc_test_auto_buttons(u32 frame);
 int gPcHeapCheck = -1;   /* PDP_HEAPCHECK: -1 unread, 0 off, 1 on, 2 reported */
 __attribute__((weak)) BOOL Field_SaveGameNormal(struct FieldSystem *fieldSystem);
 
@@ -461,7 +463,40 @@ static u16 test_hook_buttons(u32 frame) {
             keys |= s_test_keys[i].keys;
         }
     }
+    if (pc_test_auto_buttons != NULL) {
+        keys |= pc_test_auto_buttons(frame);
+    }
     return keys;
+}
+
+/*
+ * Hardware timers 2 and 3 (timers 0 and 1 belong to the OS tick and alarms,
+ * done natively in os_nitro_pc.c). The registers are plain memory here, so
+ * once a frame each running timer advances by the ARM9 cycles of a frame
+ * (355 dots x 263 lines x 6 cycles) over its prescaler; on overflow it
+ * reloads (from 0: the game reloads by hand) and raises its IRQ if asked.
+ * Diamond/Pearl count the play time on timer 3 (arm9/src/timer3.c).
+ */
+static void timers_vblank(void) {
+    static const u32 shift[4] = { 0, 6, 8, 10 };   /* prescaler 1, 64, 256, 1024 */
+    static u32 residue[4];
+    for (int t = 2; t < 4; t++) {
+        volatile u16 *cnt_l = (volatile u16 *)(uintptr_t)(0x04000100 + t * 4);
+        volatile u16 *cnt_h = cnt_l + 1;
+        u16 ctl = *cnt_h;
+        if (!(ctl & 0x80) || (ctl & 0x04)) {   /* stopped, or cascade (unused) */
+            residue[t] = 0;
+            continue;
+        }
+        u32 cycles = residue[t] + 355u * 263u * 6u;
+        u32 ticks = cycles >> shift[ctl & 3];
+        residue[t] = cycles - (ticks << shift[ctl & 3]);
+        u32 v = (u32)*cnt_l + ticks;
+        *cnt_l = (u16)v;
+        if (v > 0xFFFF && (ctl & 0x40)) {
+            pc_nitro_os_dispatch_irq(t == 2 ? OS_IE_TIMER2 : OS_IE_TIMER3);
+        }
+    }
 }
 
 void pc_nitro_vblank(void) {
@@ -676,6 +711,7 @@ void pc_nitro_vblank(void) {
     pc_snd_vblank();
     pc_wm_vblank();   /* wireless requests answer like the ARM7 (wm_pc.c) */
     pc_nitro_os_alarm_tick();
+    timers_vblank();
     OS_SetIrqCheckFlag(OS_IE_V_BLANK);
     pc_nitro_os_dispatch_irq(OS_IE_V_BLANK);
     pc_hw_set_vcount(0);

@@ -323,7 +323,7 @@ static bool locate_rom(const char *base, char *out, size_t n) {
 
 static bool has_rom_data(const char *base, const char *lang) {
     char probe[1200];
-    snprintf(probe, sizeof probe, "%s" SEP PC_DATA_DIR SEP "%s" SEP "poketool" SEP "personal" SEP "pl_personal.narc", base, lang);
+    snprintf(probe, sizeof probe, "%s" SEP PC_DATA_DIR SEP "%s" SEP "poketool" SEP "waza" SEP "waza_tbl.narc", base, lang);   /* every version and language; not in the English text layer */
     return file_exists(probe);
 }
 
