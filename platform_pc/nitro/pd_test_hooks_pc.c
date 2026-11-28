@@ -10,6 +10,7 @@
 #include "heap.h"
 #include "main.h"
 #include "overlay_manager.h"
+#include "map_object.h"
 #include "player_avatar.h"
 #include "task.h"
 #include "PAD_pad.h"
@@ -100,6 +101,13 @@ BOOL pc_test_map_dump(int rx, int rz) {
         line[n] = '\0';
         printf("[map] %4d %s\n", z, line);
     }
+    /* the active map objects: id, sprite, tile */
+    LocalMapObject *obj;
+    s32 idx = 0;
+    while (MapObjectManager_GetNextObjectWithFlagFromIndex(fs->mapObjectManager, &obj, &idx, MAPOBJECTFLAG_ACTIVE)) {
+        printf("[map] object id %u sprite %u at (%u,%u)\n", (unsigned)MapObject_GetID(obj), (unsigned)MapObject_GetSpriteID(obj),
+               (unsigned)MapObject_GetXCoord(obj), (unsigned)MapObject_GetZCoord(obj));
+    }
     return TRUE;
 }
 
@@ -139,8 +147,9 @@ static void goto_read(void) {
 
 static u16 goto_buttons(u32 frame);
 u16 pc_test_idle_keys(u32 frame);
+static u16 story_frame(u32 frame);
 u16 pc_test_auto_buttons(u32 frame) {
-    return goto_buttons(frame) | pc_test_idle_keys(frame);
+    return goto_buttons(frame) | pc_test_idle_keys(frame) | story_frame(frame);
 }
 
 static u16 goto_buttons(u32 frame) {
@@ -248,4 +257,318 @@ u16 pc_test_idle_keys(u32 frame) {
         return 0;
     }
     return k % 45 < 4 ? s_idle_keys[i] : 0;
+}
+
+/* ------------------------------------------------------------------------
+ * Story-run hooks (same names and meaning as the Platinum port's PPL_TEST_*):
+ *   PDP_TEST_GIVE_MON=SPECIES:LEVEL[,...]  Pokemon added to the party (the
+ *                            player as original trainer, so they obey)
+ *   PDP_TEST_PARTY_LEVEL=N[+], PDP_TEST_GIVE_ITEMS, PDP_TEST_BADGES=N,
+ *   PDP_TEST_MOVES=SLOT:MOVE,... (also battle style "Set" and fast text)
+ *                            parsed by nitro_pc.c, done here
+ *   PDP_TEST_SPECIES=N       the first party Pokemon becomes species N
+ *   PDP_TEST_FLAGS=F[,!F]    set (or clear) event flags; PDP_TEST_VARS=V:N,...
+ *   PDP_TEST_TRAINER=ID[:F]  (nitro_pc.c) trainer battle started from the field
+ *   PDP_TEST_WILD=SPECIES:LEVEL:FRAME  wild battle at that frame
+ *   PDP_TEST_TALK=F          from frame F, once the field has been idle 30
+ *                            frames: UP (face north), then A, once
+ *   PDP_TEST_MASH=P[:FROM]   A for 2 frames every P frames while the field
+ *                            is busy (scripts, battles), from frame FROM
+ *   PDP_TEST_HEAL=1          party healed once the field is idle
+ *   PDP_TEST_SAVE_AT=N       (nitro_pc.c) in-game save, like the menu
+ * Log lines "progress: frame F badges B money M" and "progress: frame F map M"
+ * follow the story (tools/pc_port/story_run.py).
+ */
+#include "bag.h"
+#include "encounter.h"
+#include "options.h"
+#include "party.h"
+#include "player_data.h"
+#include "pokemon.h"
+#include "save_vars_flags.h"
+#include "script_pokemon_util.h"
+#include "constants/items.h"
+#include "constants/pokemon.h"
+
+extern void pc_log(const char *fmt, ...);
+extern void HealParty(struct Party *party);
+extern u32 MapHeader_GetMapSec(u32 mapId);
+extern u16 Field_SaveGame(FieldSystem *fieldSystem);   /* overlay 05, start-menu save */
+
+BOOL Field_SaveGameNormal(FieldSystem *fs) {
+    return Field_SaveGame(fs);
+}
+
+void pc_test_set_party_level(int level, BOOL almostNext) {
+    FieldSystem *fs = pc_test_field_system();
+    if (fs == NULL || level < 1 || level > 100) {
+        return;
+    }
+    struct Party *party = SaveArray_Party_Get(fs->saveData);
+    for (int i = 0; i < Party_GetCount(party); i++) {
+        struct Pokemon *mon = Party_GetMonByIndex(party, i);
+        if (GetMonData(mon, MON_DATA_IS_EGG, NULL)) {
+            continue;
+        }
+        int species = (int)GetMonData(mon, MON_DATA_SPECIES, NULL);
+        u32 exp = almostNext && level < 100 ? GetMonExpBySpeciesAndLevel(species, level + 1) - 1
+                                            : GetMonExpBySpeciesAndLevel(species, level);
+        SetMonData(mon, MON_DATA_EXPERIENCE, &exp);
+        CalcMonLevelAndStats(mon);
+        pc_log("test: party slot %d (species %d) set to level %d", i, species, level);
+    }
+    HealParty(party);
+}
+
+void pc_test_give_item(u16 item, u16 qty) {
+    FieldSystem *fs = pc_test_field_system();
+    if (fs == NULL) {
+        return;
+    }
+    BOOL ok = Bag_AddItem(Save_Bag_Get(fs->saveData), item, qty, HEAP_ID_FIELD);
+    pc_log("test: give item %u x%u: %s", (unsigned)item, (unsigned)qty, ok ? "added" : "bag full");
+}
+
+void pc_test_set_badges(int n) {
+    FieldSystem *fs = pc_test_field_system();
+    if (fs == NULL) {
+        return;
+    }
+    PlayerProfile *p = Save_PlayerData_GetProfile(fs->saveData);
+    for (int i = 0; i < n && i < 8; i++) {
+        PlayerProfile_SetBadgeFlag(p, (u32)i);
+    }
+    pc_log("test: %d badges", n);
+}
+
+void pc_test_set_move(int slot, u16 move) {
+    FieldSystem *fs = pc_test_field_system();
+    if (fs == NULL || slot < 0 || slot > 3) {
+        return;
+    }
+    struct Party *party = SaveArray_Party_Get(fs->saveData);
+    if (Party_GetCount(party) == 0) {
+        return;
+    }
+    struct Pokemon *mon = Party_GetMonByIndex(party, 0);
+    MonSetMoveInSlot(mon, move, (u8)slot);
+    struct Options *o = Save_PlayerData_GetOptionsAddr(fs->saveData);
+    Options_SetBattleStyle(o, 1);   /* Set */
+    Options_SetTextSpeed(o, 2);     /* fast */
+    pc_log("test: party slot 0 move %d = %u (battle style Set, fast text); moves %u %u %u %u", slot, (unsigned)move,
+           (unsigned)GetMonData(mon, MON_DATA_MOVE1, NULL), (unsigned)GetMonData(mon, MON_DATA_MOVE1 + 1, NULL),
+           (unsigned)GetMonData(mon, MON_DATA_MOVE1 + 2, NULL), (unsigned)GetMonData(mon, MON_DATA_MOVE1 + 3, NULL));
+}
+
+static void give_mons(const char *spec) {
+    FieldSystem *fs = pc_test_field_system();
+    u32 mapSec = MapHeader_GetMapSec(fs->location->mapId);
+    while (spec != NULL && *spec != '\0') {
+        char *next;
+        int species = (int)strtol(spec, &next, 10);
+        int level = 5;
+        if (*next == ':') {
+            level = (int)strtol(next + 1, &next, 10);
+        }
+        BOOL ok = GiveMon(HEAP_ID_FIELD, fs->saveData, (u16)species, (u8)level, 0, mapSec, 12);
+        pc_log("test: give species %d level %d: %s", species, level, ok ? "added" : "party full");
+        spec = *next == ',' ? next + 1 : NULL;
+    }
+    const char *m = getenv("PDP_TEST_MOVES");   /* again, now that the party has its Pokemon */
+    while (m != NULL && *m != '\0') {
+        char *n;
+        int slot = (int)strtol(m, &n, 10);
+        if (*n != ':') {
+            break;
+        }
+        u16 move = (u16)strtoul(n + 1, &n, 10);
+        pc_test_set_move(slot, move);
+        m = *n == ',' ? n + 1 : NULL;
+    }
+}
+
+static void set_species(int species) {
+    FieldSystem *fs = pc_test_field_system();
+    struct Party *party = SaveArray_Party_Get(fs->saveData);
+    if (Party_GetCount(party) == 0) {
+        return;
+    }
+    struct Pokemon *mon = Party_GetMonByIndex(party, 0);
+    u32 sp = (u32)species;
+    int level = (int)GetMonData(mon, MON_DATA_LEVEL, NULL);
+    SetMonData(mon, MON_DATA_SPECIES, &sp);
+    u32 exp = GetMonExpBySpeciesAndLevel(species, level);   /* same level as before */
+    SetMonData(mon, MON_DATA_EXPERIENCE, &exp);
+    CalcMonLevelAndStats(mon);
+    u32 hp = GetMonData(mon, MON_DATA_MAX_HP, NULL);
+    SetMonData(mon, MON_DATA_HP, &hp);
+    pc_log("test: party slot 0 is now species %d", species);
+}
+
+static void set_flags_vars(const char *flags, const char *vars) {
+    FieldSystem *fs = pc_test_field_system();
+    SaveVarsFlags *vf = Save_VarsFlags_Get(fs->saveData);
+    while (flags != NULL && *flags != '\0') {
+        char *n;
+        BOOL clear = *flags == '!';
+        u16 f = (u16)strtoul(flags + (clear ? 1 : 0), &n, 0);
+        if (clear) {
+            Save_VarsFlags_ClearFlagInArray(vf, f);
+        } else {
+            Save_VarsFlags_SetFlagInArray(vf, f);
+        }
+        pc_log("test: flag %u %s", (unsigned)f, clear ? "cleared" : "set");
+        flags = *n == ',' ? n + 1 : NULL;
+    }
+    while (vars != NULL && *vars != '\0') {
+        char *n;
+        u16 v = (u16)strtoul(vars, &n, 0);
+        u16 val = *n == ':' ? (u16)strtoul(n + 1, &n, 0) : 0;
+        u16 *addr = Save_VarsFlags_GetVarAddr(vf, v);
+        if (addr != NULL) {
+            *addr = val;
+        }
+        pc_log("test: var %u = %u", (unsigned)v, (unsigned)val);
+        vars = *n == ',' ? n + 1 : NULL;
+    }
+}
+
+/* battles started from the field, in a field task like the script commands */
+static u32 sPcBattleResult, sPcTrainerId;
+static u16 sPcWildSpecies;
+static u8 sPcWildLevel;
+
+static BOOL PcTestTask_Trainer(TaskManager *tm) {
+    u32 *state = TaskManager_GetStatePtr(tm);
+    if (*state == 0) {
+        *state = 1;
+        SetupAndStartTrainerBattle(tm, sPcTrainerId, 0, 0, HEAP_ID_FIELD, &sPcBattleResult);
+        return FALSE;
+    }
+    pc_log("test: trainer %u battle over (result %u)", (unsigned)sPcTrainerId, (unsigned)sPcBattleResult);
+    return TRUE;
+}
+
+static BOOL PcTestTask_Wild(TaskManager *tm) {
+    u32 *state = TaskManager_GetStatePtr(tm);
+    if (*state == 0) {
+        *state = 1;
+        SetupAndStartWildBattle(tm, sPcWildSpecies, sPcWildLevel, &sPcBattleResult, TRUE);
+        return FALSE;
+    }
+    pc_log("test: wild battle over (result %u)", (unsigned)sPcBattleResult);
+    return TRUE;
+}
+
+void pc_test_trainer_battle(u32 trainerId) {
+    FieldSystem *fs = pc_test_field_system();
+    if (fs == NULL || fs->taskManager != NULL) {
+        return;
+    }
+    sPcTrainerId = trainerId;
+    pc_log("test: trainer battle %u", (unsigned)trainerId);
+    FieldSystem_CreateTask(fs, PcTestTask_Trainer, NULL);
+}
+
+/* once a frame (through pc_test_auto_buttons): one-shot changes once the
+ * field is idle, progress journal, talk and mash keys */
+static u16 story_frame(u32 frame) {
+    static int init;
+    static const char *giveMons, *flags, *vars;
+    static int species, heal;
+    static u32 wildFrame, talkFrom, mashEvery, mashFrom;
+    if (!init) {
+        init = 1;
+        giveMons = getenv("PDP_TEST_GIVE_MON");
+        flags = getenv("PDP_TEST_FLAGS");
+        vars = getenv("PDP_TEST_VARS");
+        const char *e = getenv("PDP_TEST_SPECIES");
+        species = e != NULL ? atoi(e) : 0;
+        e = getenv("PDP_TEST_HEAL");
+        heal = e != NULL && atoi(e) != 0;
+        e = getenv("PDP_TEST_WILD");
+        if (e != NULL) {
+            char *n;
+            sPcWildSpecies = (u16)strtoul(e, &n, 10);
+            sPcWildLevel = *n == ':' ? (u8)strtoul(n + 1, &n, 10) : 5;
+            wildFrame = *n == ':' ? (u32)strtoul(n + 1, &n, 10) : 1;
+        }
+        e = getenv("PDP_TEST_TALK");
+        talkFrom = e != NULL ? (u32)strtoul(e, NULL, 10) : 0;
+        e = getenv("PDP_TEST_MASH");
+        if (e != NULL) {
+            char *n;
+            mashEvery = (u32)strtoul(e, &n, 10);
+            mashFrom = *n == ':' ? (u32)strtoul(n + 1, NULL, 10) : 0;
+        }
+    }
+    FieldSystem *fs = pc_test_field_system();
+    if (fs == NULL || fs->saveData == NULL) {
+        return 0;
+    }
+    static int lastBadges = -1, lastMap = -1;
+    static u32 lastMoney;
+    if (frame % 30 == 0) {
+        PlayerProfile *p = Save_PlayerData_GetProfile(fs->saveData);
+        int badges = (int)PlayerProfile_CountBadges(p);
+        u32 money = PlayerProfile_GetMoney(p);
+        if (badges != lastBadges || money != lastMoney) {
+            pc_log("progress: frame %u badges %d money %u", (unsigned)frame, badges, (unsigned)money);
+            lastBadges = badges;
+            lastMoney = money;
+        }
+        if (fs->location != NULL && fs->playerAvatar != NULL && (int)fs->location->mapId != lastMap) {
+            lastMap = (int)fs->location->mapId;
+            pc_log("progress: frame %u map %d", (unsigned)frame, lastMap);
+        }
+    }
+    BOOL idle = pc_test_field_idle();
+    if (idle && giveMons != NULL) {
+        give_mons(giveMons);
+        giveMons = NULL;
+    }
+    if (idle && species > 0 && giveMons == NULL) {
+        set_species(species);
+        species = 0;
+    }
+    if (idle && (flags != NULL || vars != NULL)) {
+        set_flags_vars(flags, vars);
+        flags = vars = NULL;
+    }
+    if (idle && heal) {
+        HealParty(SaveArray_Party_Get(fs->saveData));
+        pc_log("test: party healed");
+        heal = 0;
+    }
+    if (idle && wildFrame != 0 && frame >= wildFrame) {
+        wildFrame = 0;
+        pc_log("test: wild battle species %u level %u", (unsigned)sPcWildSpecies, (unsigned)sPcWildLevel);
+        FieldSystem_CreateTask(fs, PcTestTask_Wild, NULL);
+        return 0;
+    }
+    u16 keys = 0;
+    if (talkFrom != 0 && frame >= talkFrom) {
+        static u32 idleFor, talkStart;
+        if (talkStart == 0) {
+            idleFor = idle ? idleFor + 1 : 0;
+            if (idleFor >= 30) {
+                talkStart = frame;
+                pc_log("test: talk at frame %u", (unsigned)frame);
+            }
+        }
+        if (talkStart != 0) {
+            u32 k = frame - talkStart;
+            if (k < 4) {
+                keys |= PAD_KEY_UP;
+            } else if (k >= 20 && k < 24) {
+                keys |= PAD_BUTTON_A;
+            } else if (k >= 24) {
+                talkFrom = 0;
+            }
+        }
+    }
+    if (mashEvery != 0 && frame >= mashFrom && !idle && keys == 0 && frame % mashEvery < 2) {
+        keys |= PAD_BUTTON_A;
+    }
+    return keys;
 }

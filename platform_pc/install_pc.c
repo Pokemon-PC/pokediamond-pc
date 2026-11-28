@@ -348,7 +348,21 @@ const char *pc_install_prepare(const char *requested_lang) {
             return requested_lang;
         }
     } else {
-        /* auto: the language of the player's ROM */
+        /* auto: the language of the player's ROM. A ROM given explicitly
+         * (--rom / PDP_ROM) decides, even if another language was extracted
+         * before; else the first language already extracted. */
+        if (s_rom_explicit[0] != '\0' && locate_rom(base, rom, sizeof rom)) {
+            char code[5];
+            rom_game_code(rom, code);
+            const char *lang = lang_from_code(code[3]);
+            if (lang != NULL && has_rom_data(base, lang)) {
+                return lang;
+            }
+            lang = extract_rom(base, rom);
+            if (lang != NULL) {
+                return lang;
+            }
+        }
         for (unsigned i = 0; i < sizeof k_langs / sizeof k_langs[0]; i++) {
             if (has_rom_data(base, k_langs[i])) {
                 return k_langs[i];

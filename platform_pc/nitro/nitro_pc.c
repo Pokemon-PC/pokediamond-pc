@@ -625,13 +625,14 @@ void pc_nitro_vblank(void) {
         }
     }
     {
-        /* PDP_TEST_SAVE_AT=N: save the game (SaveGameNormal) at frame N. */
+        /* PDP_TEST_SAVE_AT=N: save the game at frame N (in the field: Field_SaveGameNormal,
+         * the start-menu save, pd_test_hooks_pc.c; elsewhere SaveGameNormal if any). */
         static long save_at = -1;
         if (save_at < 0) {
             const char *t = getenv("PDP_TEST_SAVE_AT");
             save_at = t != NULL ? strtol(t, NULL, 10) : 0;
         }
-        if (save_at > 0 && frames >= (u32)save_at && SaveGameNormal != NULL) {
+        if (save_at > 0 && frames >= (u32)save_at && (SaveGameNormal != NULL || Field_SaveGameNormal != NULL)) {
             /* in the field, save like the menu does (player and map objects
              * first) - deferred while the field map is not running */
             struct FieldSystem *fs = pc_test_field_system != NULL ? pc_test_field_system() : NULL;
@@ -639,7 +640,7 @@ void pc_nitro_vblank(void) {
                 /* retry next frame */
             } else if ((save_at = 0, fs != NULL) && Field_SaveGameNormal != NULL) {   /* 0: done */
                 pc_log("test: Field_SaveGameNormal -> %d", Field_SaveGameNormal(fs));
-            } else {
+            } else if (SaveGameNormal != NULL && SaveData_Get != NULL) {
                 pc_log("test: SaveGameNormal -> %d", SaveGameNormal(SaveData_Get()));
             }
         }

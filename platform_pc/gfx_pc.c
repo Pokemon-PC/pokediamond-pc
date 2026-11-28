@@ -288,9 +288,16 @@ bool pc_gfx_init(const char *title, int scale) {
     if (scale < 1) {
         scale = 1;
     }
+    /* PDP_HIDDEN=1 (automated tests): the window is never shown, so it
+     * neither appears nor takes the focus; the picture is still drawn (the
+     * DS engines are software, PDP_DUMP_FRAMES works). */
+    const char *hidden = SDL_getenv("PDP_HIDDEN");
+    Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+    if (hidden != NULL && hidden[0] != '\0' && hidden[0] != '0') {
+        flags |= SDL_WINDOW_HIDDEN;
+    }
     s_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                PC_SCREEN_W * scale, PC_SCREEN_H * 2 * scale,
-                                SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+                                PC_SCREEN_W * scale, PC_SCREEN_H * 2 * scale, flags);
     if (s_window == NULL) {
         pc_warn("SDL_CreateWindow failed: %s", SDL_GetError());
         return false;

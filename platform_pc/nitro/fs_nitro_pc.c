@@ -326,9 +326,17 @@ static void overlay_reset(FSOverlayID id) { (void)id; }
 
 /* Soft reset: nothing is loaded any more, everything starts fresh. The host
  * handle cache and interned paths stay valid (the ROM did not change). */
+static u8 s_overlay_loaded[PC_OVERLAY_COUNT];
+
+/* For raw DS addresses of overlay functions (rt_cpu.c, call_addr). */
+int pc_overlay_loaded(unsigned id) {
+    return id < PC_OVERLAY_COUNT && s_overlay_loaded[id];
+}
+
 void pc_nitro_fs_soft_reset(void) {
     for (u32 i = 0; i < PC_OVERLAY_COUNT; i++) {
         overlay_reset(i);
+        s_overlay_loaded[i] = 0;
     }
     s_cwd[0] = '\0';
     memset(&s_rom_archive, 0, sizeof s_rom_archive);
@@ -345,6 +353,7 @@ static BOOL overlay_load(FSOverlayID id) {
     }
     pc_log("overlay: load %s (%u)", gPcOverlayNames[id], (unsigned)id);
     overlay_reset(id);
+    s_overlay_loaded[id] = 1;
     return TRUE;
 }
 
@@ -385,6 +394,7 @@ BOOL FS_UnloadOverlay(MIProcessor target, FSOverlayID id) {
     (void)target;
     if (id < PC_OVERLAY_COUNT) {
         pc_log("overlay: unload %s (%u)", gPcOverlayNames[id], (unsigned)id);
+        s_overlay_loaded[id] = 0;
     }
     return TRUE;
 }

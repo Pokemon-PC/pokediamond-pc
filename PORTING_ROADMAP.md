@@ -21,9 +21,9 @@ dans le paquet.
 | **R2** Compilation | C traduit + C du jeu + SDK + couche Nitro, en 32 bits | `.exe` lié | ✅ |
 | **M3** Démarrage | `NitroMain()` tourne | intro → titre sans plantage | ✅ |
 | **M4/M5** Image | Moteurs 2D/3D (repris de HGSS) | titre, monde 3D, combats | ✅ titre, monde 3D, combats (2D + menus tactiles) |
-| **M6** Son | Pilote son ARM7 (repris de HGSS) | musique du titre | |
-| **M7** Jeu | Nouvelle partie → monde → combat → sauvegarde → rechargement ; langue ; manette | parcours scripté | |
-| **M8** Finitions | Paquet Windows, Linux, docs joueur | paquet + test Linux | |
+| **M6** Son | Pilote son ARM7 (repris de HGSS) | musique du titre | ✅ signal vérifié (`audio_report.py`), écoute humaine à faire |
+| **M7** Jeu | Nouvelle partie → monde → combat → sauvegarde → rechargement ; langue ; manette | parcours scripté | ✅ histoire complète FR + EN, Diamant + Perle (manette physique non testée) |
+| **M8** Finitions | Paquet Windows, Linux, docs joueur | paquet + test Linux | ✅ paquets testés en dossier vierge ; Linux en attente de WSL |
 
 ## 1. Audit (M0, 2026-11-25)
 
@@ -68,6 +68,12 @@ presque entièrement en assembleur.
 | Fonctions `asm` du jeu avec variante `NONMATCHING` | C de la variante `NONMATCHING` |
 
 ## 3. Construire (Windows)
+
+Détails : `docs/pc_port/BUILDING.md`. Le plus simple :
+`sh tools/pc_port/build.sh build-pc` (Diamant) et
+`sh tools/pc_port/build.sh build-pc-pearl` (Perle) : un dossier neuf est
+configuré tout seul (llvm-mingw de winget, SDL2 du port HeartGold de la
+machine). À la main :
 
 ```
 cmake -S platform_pc -B build-pc -G Ninja -DCMAKE_C_COMPILER=<llvm-mingw>/bin/i686-w64-mingw32-clang.exe -DCMAKE_ASM_COMPILER=<idem>
@@ -135,8 +141,75 @@ copies du SDK sans fonctions `asm` (`strip_funcs.py`), prototypes
     `dprecomp.py` ; 65 fichiers concernés). Classe de bug à garder en tête :
     tables lues hors de leurs bornes, qui dépendent de l'ordre de l'éditeur
     de liens DS.
+- **2026-11-28 — Reprise sur le nouveau PC** (dépôt déplacé de
+  `D:\LUC\pokemonall` vers `D:\data\LUC\pokemonall`, utilisateur Windows
+  `lucfk`). Chemins absolus corrigés (`tools/pc_port/*.sh`, ce document).
+  Anciens dossiers de build gardés sous `build-pc-old/` et
+  `build-pc-pearl-old/` (leurs `CMakeCache.txt` pointent vers l'ancien PC ;
+  ils contiennent les sauvegardes jalons d'origine). Nouveaux dossiers
+  configurés de zéro : `tools/pc_port/build.sh` configure seul un dossier
+  neuf (llvm-mingw de winget, SDL2 du port HeartGold de la machine) et
+  réutilise les résultats des ~200 tests de configuration de SDL2 d'un
+  autre dossier de build (40 min → 25 min ; chaque test est un petit exe que
+  l'antivirus analyse). Les deux exécutables recompilés ; partie scriptée :
+  même point qu'avant (sauvegarde « chaussures » rechargée, Maman et les
+  Chaussures de course). Build DS : `check_ds_sources.py` → 0 différence.
+- **2026-11-28 — Crochets de test de l'histoire** (même jeu de variables
+  que Platine, préfixe `PDP_`, `platform_pc/nitro/pd_test_hooks_pc.c`) :
+  `PDP_TEST_GIVE_MON`, `PARTY_LEVEL`, `GIVE_ITEMS`, `BADGES`, `MOVES`,
+  `SPECIES`, `FLAGS`, `VARS`, `HEAL`, `TRAINER`, `WILD`, `TALK`, `MASH`,
+  `SAVE_AT` (sauvegarde du menu, `Field_SaveGame` de l'overlay 05) et le
+  journal `progress:` (badges, argent, carte). Presque tout s'appuie sur le
+  C déjà décompilé de Diamant (`GiveMon`, `HealParty`, `Bag_AddItem`,
+  `SetupAndStartTrainerBattle`…). `PDP_TEST_MAP` liste aussi les
+  personnages actifs de la carte. Corrigés en route : `PDP_TEST_SAVE_AT`
+  ne faisait rien (il attendait une fonction de HeartGold) ; un « MASH »
+  bloqué tant que le « TALK » attendait un terrain libre.
+- **2026-11-28 — `tools/pc_port/story_run.py`** (repris de Platine) : une
+  étape par dresseur majeur, case du dresseur lue dans les données
+  d'évènements du dépôt (objet repéré par son sprite), vrai script du
+  champion (dialogue, combat, badge, CT), sauvegarde, étape suivante depuis
+  cette sauvegarde. Particularités de Diamant : l'arène de Vestigion cache
+  Flo tant que la variable 0x40AE (dresseurs du cadran battus) est < 4
+  (script d'entrée de la carte, décodé à la main) → réglée à 4 ; Byron
+  (plateforme d'ascenseur) et le Conseil 4 en combat direct ; Lance-Flammes
+  contre Byron (Archéomire a Lévitation). **Histoire complète en anglais
+  (ROM US) : 8 arènes, Conseil 4, Cynthia, Panthéon, générique, retour à
+  l'écran titre**, sans aucun correctif du jeu.
+- **2026-11-28 — Langue** : en mode `auto`, une ROM donnée par `--rom` /
+  `PDP_ROM` impose maintenant sa langue (extraite au besoin) ; avant, le jeu
+  reprenait la première langue déjà extraite, et un premier « parcours
+  français » avait tourné en anglais sans le dire (le rapport de
+  `story_run.py` affiche désormais la langue).
+- **2026-11-28 — Perle** : nouvelle partie complète (ROM US) jusqu'à la
+  chambre, sauvegarde en jeu, rechargement « CONTINUER ».
+- **2026-11-28 — Paquet en dossier vierge** : les deux paquets
+  (`dist/*.zip`, 8,0 Mio) dézippés dans un dossier neuf, ROM trouvée par
+  `rom_dir` (Diamant US) ou `--rom` (Perle FR), extraction, intro : ✅. Sur
+  ce PC, AVG ne bloque plus les exécutables copiés hors du build.
+- **2026-11-28 — Son** : `tools/pc_port/audio_report.py` (repris de Platine)
+  sur intro + titre + terrain + combat sauvage (ROM FR) : crête −1,0 dBFS,
+  aucune saturation, aucune coupure ni craquement, stéréo (corrélation
+  0,86), notes justes (+2,8 cents en moyenne), spectrogramme cohérent.
+- **2026-11-28 — Bug corrigé : adresses de fonctions dans des octets
+  bruts.** Tournée des lieux : plantage en entrant dans le hall de la Tour
+  de Combat (`call_addr: no function at 0x020422F5`). La table des
+  commandes de script `UNK_020F4270` (`scrcmd_9.s`) est écrite en `.byte`
+  et contient des adresses DS de fonctions (`0xF5, 0x22, 0x04, 0x02` =
+  `sub_020422F4` + Thumb) que le traducteur ne pouvait pas relier. Correctif
+  de classe : `gen_glue.py` enregistre aussi chaque fonction traduite du
+  programme principal sous son adresse DS (la plage 0x02000000-0x023FFFFF
+  ne contient jamais de fonction hôte) ; pour les overlays, qui partagent
+  leurs adresses, `call_addr` se replie sur la fonction de l'overlay chargé
+  à ce moment (`rc_ovl_entries_`, `pc_overlay_loaded`). Détecteur :
+  `tools/pc_port/find_raw_code_ptrs.py` (18 cas dans le programme principal,
+  35 mots d'overlays dont une partie de vraies tables, ex. overlay 83).
+- **2026-11-28 — Tests sans fenêtre** : `PDP_HIDDEN=1` crée la fenêtre cachée (ni affichée ni prise de focus, les captures marchent) ; tous les scripts de test l'activent (l'utilisateur travaille sur le même PC).
+- **2026-11-28 — Documentation** : `docs/pc_port/README.md` (index),
+  `BUILDING.md`, `TESTING.md` (toutes les variables `PDP_*`),
+  `LAUNCHER.md`, `MODDING.md` ; guide joueur mis à jour.
 - Coordination : compilations complètes et longues parties de test par
-  `D:/LUC/pokemonall/tools/heavy.sh` (`tools/pc_port/build.sh`).
+  `D:/data/LUC/pokemonall/tools/heavy.sh` (`tools/pc_port/build.sh`).
 
 ## 5. Où en est le port (2026-11-26, soir)
 
@@ -171,7 +244,24 @@ membres d'archive absents de la ROM française (écran ESRB américain) ignorés
 build reste figé au démarrage (AVG). Le test du paquet en conditions réelles
 (dossier vierge) demande une exception antivirus.
 
+**Point au 2026-11-28 (soir)** : histoire complète (8 arènes, Conseil 4,
+Cynthia, Panthéon, générique) en français (Diamant, ROM FR, 13/13), en
+anglais (Diamant ROM US 13/13, Perle ROM US 13/13, anglais sur ROM FR :
+arène 1 + Cynthia) ; tournée des lieux 47/47 ; Perle : nouvelle partie,
+sauvegarde, rechargement, lieux avec la ROM FR ; paquets testés en dossier
+vierge ; build DS 0 différence. Le blocage AVG de l'ancien PC n'existe plus.
+
 **Prochaines étapes :**
+1. Linux : l'utilisateur installe WSL (`wsl --install -d Ubuntu`, admin),
+   puis build 32 bits (`-m32`, multilib) avec `HEAVY_POOL=wsl`.
+2. Écoute du son et vraie manette (utilisateur).
+3. Overlays : passer en revue les 35 mots de `find_raw_code_ptrs.py`
+   (repli `call_addr` déjà en place).
+4. Décider si la couche anglaise est livrée dans le paquet (launcher).
+5. Tests de systèmes par les menus (Pokédex, Sac, PC, boutique, Surf/Vol…).
+
+**Historique (2026-11-26) :**
+
 1. Continuer l'histoire (Littorella, Bonaugure) ; capture d'un Pokémon.
 2. Perle : nouvelle partie + sauvegarde ; vérifier le français de Perle.
 3. Écoute du son par l'utilisateur ; manette physique.

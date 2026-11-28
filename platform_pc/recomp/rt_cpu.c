@@ -106,8 +106,31 @@ void rc_crash_report(void) {
     rc_dump_trace();
 }
 
+/* Overlay functions by DS address: the entry of the overlay loaded now. */
+static const RcOvlDispatch *s_ovl_tab;
+static unsigned s_ovl_count;
+int pc_overlay_loaded(unsigned id);   /* fs_nitro_pc.c */
+
+void rc_register_overlays(const RcOvlDispatch *table, unsigned count) {
+    s_ovl_tab = table;
+    s_ovl_count = count;
+}
+
+static void (*rc_lookup_overlay(u32 addr))(void) {
+    u32 a = addr & ~1u;
+    for (unsigned i = 0; i < s_ovl_count; i++) {
+        if (s_ovl_tab[i].addr == a && pc_overlay_loaded(s_ovl_tab[i].overlay)) {
+            return s_ovl_tab[i].fn;
+        }
+    }
+    return NULL;
+}
+
 void call_addr(u32 addr) {
     void (*fn)(void) = rc_lookup(addr);
+    if (fn == NULL && addr >= 0x02000000u && addr < 0x02400000u) {
+        fn = rc_lookup_overlay(addr);   /* raw DS address of an overlay function */
+    }
     if (fn == NULL) {
         fprintf(stderr, "call_addr: no function at 0x%08X (lr=%08X)\n", addr, LR);
         rc_dump_trace();

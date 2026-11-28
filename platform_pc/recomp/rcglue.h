@@ -16,6 +16,16 @@ typedef struct RcDispatch {
 
 void rc_register(const RcDispatch *table, unsigned count);
 
+/* Overlay functions by DS address (overlays share their address ranges):
+ * used only for raw DS addresses found in data (see call_addr, rt_cpu.c). */
+typedef struct RcOvlDispatch {
+    unsigned addr;          /* DS address (Thumb bit cleared) */
+    unsigned overlay;       /* FSOverlayID */
+    void (*fn)(void);
+} RcOvlDispatch;
+
+void rc_register_overlays(const RcOvlDispatch *table, unsigned count);
+
 #ifndef PD_RECOMP_CPU_H     /* cpu.h (runtime) declares it with its own type */
 extern struct RcCpu {
     unsigned r[16];

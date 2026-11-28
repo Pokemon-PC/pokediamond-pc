@@ -11,10 +11,12 @@ Pokémon Version Perle (`pokepearl.exe`) nativement sur PC, à partir du code
 source décompilé du jeu (projet pret/pokediamond). Il ne contient AUCUNE
 donnée du jeu : vous devez fournir la ROM de VOTRE PROPRE cartouche.
 
-**Version de travail** : l'intro, l'écran titre, une nouvelle partie, le
-monde, la sauvegarde et le rechargement fonctionnent ; les combats et la
-suite de l'aventure sont en cours de vérification (voir
-`PORTING_ROADMAP.md` dans le dépôt).
+**État** : l'aventure principale a été jouée de bout en bout par des
+parties automatiques, en français et en anglais (nouvelle partie, monde,
+combats, 8 arènes, Conseil 4, Maître, Panthéon, générique, sauvegarde et
+rechargement). Pas encore testés : une vraie manette, Linux, et l'écoute du
+son par un humain (le signal a été vérifié). Détails : `PORTING_ROADMAP.md`
+dans le dépôt.
 
 ### Installation
 
@@ -42,6 +44,8 @@ dossier peut contenir les ROM d'autres jeux.
 
 Réglage `language` dans `config.ini` (section `[options]`) : `auto` (langue
 de la ROM, par défaut), `fr` ou `en` ; ou option `--lang fr|en` au lancement.
+En `auto`, une ROM donnée par `--rom` impose sa langue ; sinon le jeu reprend
+la langue déjà extraite.
 
 ### Commandes par défaut
 
@@ -101,9 +105,11 @@ This program runs Pokémon Diamond (`pokediamond.exe`) and Pokémon Pearl
 code (pret/pokediamond). It contains NO game data: you must provide the ROM
 dumped from YOUR OWN cartridge.
 
-**Work in progress**: intro, title screen, new game, overworld, saving and
-loading work; battles and the rest of the adventure are being checked (see
-`PORTING_ROADMAP.md` in the repository).
+**Status**: the main adventure was played from start to end by automated
+runs, in French and in English (new game, overworld, battles, 8 gyms, Elite
+Four, Champion, Hall of Fame, credits, saving and loading). Not tested yet:
+a real gamepad, Linux, and listening to the sound (the signal was checked).
+Details: `PORTING_ROADMAP.md` in the repository.
 
 ### Setup
 

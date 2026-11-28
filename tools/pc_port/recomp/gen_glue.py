@@ -299,9 +299,28 @@ def main():
     ent.append("static const RcDispatch rc_entries_[] = {")
     for host, body in tab:
         ent.append(f"    {{ (unsigned)(uintptr_t){host}, {body} }},")
+    # Also by DS address, for the functions of the main ARM9 program: some
+    # tables of the asm are raw bytes (".byte 0xF5, 0x22, 0x04, 0x02"), not
+    # ".word sub_020422F4", so the game calls the DS address (e.g. the
+    # script-command table UNK_020F4270, scrcmd_9.s). The DS RAM range
+    # (0x02000000-0x023FFFFF) never holds a host function, so the two kinds
+    # of keys cannot collide. Overlay functions share their DS addresses
+    # with other overlays: not registered.
+    for f in man["functions"]:
+        if f.get("module") == "main" and f.get("addr"):
+            ent.append(f"    {{ 0x{f['addr'] & ~1:08X}u, {f['body']} }},")
     ent.append("};")
     ent.append("__attribute__((constructor)) static void rc_reg_entries_(void) { "
                "rc_register(rc_entries_, sizeof rc_entries_ / sizeof rc_entries_[0]); }")
+    ovl = [f for f in man["functions"] if f.get("addr") and re.fullmatch(r"ovl\d+", f.get("module", ""))]
+    ent.append("static const RcOvlDispatch rc_ovl_entries_[] = {")
+    for f in ovl:
+        ent.append(f"    {{ 0x{f['addr'] & ~1:08X}u, {int(f['module'][3:])}u, {f['body']} }},")
+    if not ovl:
+        ent.append("    { 0u, 0u, 0 },")
+    ent.append("};")
+    ent.append("__attribute__((constructor)) static void rc_reg_ovl_entries_(void) { "
+               "rc_register_overlays(rc_ovl_entries_, sizeof rc_ovl_entries_ / sizeof rc_ovl_entries_[0]); }")
     write_if_changed(os.path.join(a.out, "entries.c"), "\n".join(ent) + "\n")
 
     calls = {n for n, u in man["refs"].items() if "call" in u}
